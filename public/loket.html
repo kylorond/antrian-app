@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Loket Antrian KCU Palangkaraya 73000 - POS Indonesia</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="h-screen w-full bg-gradient-to-br from-gray-50 to-gray-100 flex flex-col font-sans overflow-hidden">
+  <div class="flex items-center justify-between px-4 md:px-6 py-3 md:py-4 border-b border-gray-200 bg-white/80 backdrop-blur-md shadow-sm">
+    <img src="/img/danantara.png" alt="Danantara Indonesia" class="h-6 md:h-7 lg:h-8 object-contain">
+    <img src="/img/logo.png" alt="POS Logistik" class="h-6 md:h-7 lg:h-8 object-contain">
+  </div>
+  <div class="flex-1 p-4 md:p-5 lg:p-6 overflow-auto">
+    <div id="loketSelection" class="mb-5">
+      <label class="block text-gray-700 text-sm md:text-base font-semibold mb-2">Pilih Loket</label>
+      <div id="loketList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+    </div>
+    <div id="panelLoket" class="flex-1 bg-white/80 backdrop-blur-md rounded-2xl p-4 md:p-5 border border-gray-200 shadow-xl hidden">
+      <div class="text-center mb-4 md:mb-5">
+        <div class="text-xs md:text-sm text-gray-600 font-semibold">Nomor Sedang Dipanggil</div>
+        <div id="currentNumberDisplay" class="text-5xl md:text-6xl lg:text-7xl font-black text-[#F15A24] mt-2">---</div>
+      </div>
+      <div class="mb-4 md:mb-5">
+        <div class="text-xs md:text-sm text-gray-600 font-semibold mb-2">Status Loket</div>
+        <div class="flex gap-2 justify-center flex-wrap">
+          <button class="status-btn bg-green-500 hover:bg-green-600 text-white text-xs md:text-sm font-bold py-1 md:py-2 px-3 md:px-4 rounded-full shadow-md transition" data-status="open">Buka</button>
+          <button class="status-btn bg-red-500 hover:bg-red-600 text-white text-xs md:text-sm font-bold py-1 md:py-2 px-3 md:px-4 rounded-full shadow-md transition" data-status="closed">Tutup</button>
+          <button class="status-btn bg-yellow-500 hover:bg-yellow-600 text-white text-xs md:text-sm font-bold py-1 md:py-2 px-3 md:px-4 rounded-full shadow-md transition" data-status="break">Istirahat</button>
+        </div>
+      </div>
+      <div class="flex flex-col gap-3">
+        <button id="callNextBtn" class="bg-[#F15A24] hover:bg-[#d94d1e] text-white text-sm md:text-base font-bold py-3 rounded-xl shadow-md hover:shadow-lg transition border border-gray-300">⬇️ PANGGIL SELANJUTNYA</button>
+        <button id="recallBtn" class="bg-gray-700 hover:bg-gray-800 text-white text-sm md:text-base font-bold py-3 rounded-xl shadow-md hover:shadow-lg transition border border-gray-300">🔄 PANGGIL ULANG</button>
+        <button id="deactivateBtn" class="bg-gray-500 hover:bg-gray-600 text-white text-sm md:text-base font-bold py-3 rounded-xl shadow-md hover:shadow-lg transition border border-gray-300">⏻ NONAKTIFKAN LOKET</button>
+      </div>
+    </div>
+    <div id="errorMsg" class="text-center text-[#F15A24] text-xs md:text-sm font-semibold mt-4 min-h-[2rem]"></div>
+  </div>
+  <div class="flex flex-wrap items-center justify-start gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 bg-white/70 backdrop-blur-md border-t border-gray-200">
+    <img src="/img/pospay.png" alt="POSPAY" class="h-4 md:h-5 lg:h-6 object-contain">
+    <img src="/img/ulbi.png" alt="ULBI" class="h-4 md:h-5 lg:h-6 object-contain">
+    <img src="/img/posaja.png" alt="POS AJA" class="h-4 md:h-5 lg:h-6 object-contain">
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const loketList = document.getElementById('loketList');
+    const panelLoket = document.getElementById('panelLoket');
+    const currentNumberDisplay = document.getElementById('currentNumberDisplay');
+    const callNextBtn = document.getElementById('callNextBtn');
+    const recallBtn = document.getElementById('recallBtn');
+    const deactivateBtn = document.getElementById('deactivateBtn');
+    const errorDiv = document.getElementById('errorMsg');
+    const statusBtns = document.querySelectorAll('.status-btn');
+    const loketSelection = document.getElementById('loketSelection');
+
+    let activeLoket = null;
+
+    function renderLoketList(counters) {
+      loketList.innerHTML = counters.map(c => {
+        const isAvailable = !c.claimed && c.status === 'closed';
+        return `
+          <div class="bg-white/80 backdrop-blur-sm rounded-xl p-3 md:p-4 border border-gray-200 text-center shadow-md">
+            <div class="text-base md:text-lg font-bold text-gray-800 mb-1">LOKET ${c.id}</div>
+            <div class="text-xs md:text-sm mb-2 ${c.claimed ? 'text-blue-600 font-semibold' : 'text-gray-500'}">${c.claimed ? 'Sedang Digunakan' : 'Tersedia'}</div>
+            ${isAvailable ? `<button class="activate-btn bg-[#F15A24] hover:bg-[#d94d1e] text-white text-sm md:text-base font-bold py-1 md:py-2 px-3 md:px-4 rounded-full shadow-md transition" data-counter="${c.id}">Aktifkan</button>` : '<button class="bg-gray-300 text-gray-500 text-sm md:text-base font-bold py-1 md:py-2 px-3 md:px-4 rounded-full cursor-not-allowed shadow" disabled>Tidak Tersedia</button>'}
+          </div>
+        `;
+      }).join('');
+      document.querySelectorAll('.activate-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const counterId = parseInt(btn.dataset.counter);
+          socket.emit('activate counter', { counterId });
+        });
+      });
+    }
+
+    socket.on('state', (data) => {
+      if (activeLoket === null) {
+        renderLoketList(data.counters);
+      } else {
+        const counter = data.counters.find(c => c.id === activeLoket);
+        if (counter) {
+          currentNumberDisplay.textContent = counter.currentNumber ? counter.currentNumber.toString().padStart(2,'0') : '---';
+        }
+      }
+    });
+
+    socket.on('activated', (data) => {
+      activeLoket = data.counterId;
+      loketSelection.classList.add('hidden');
+      panelLoket.classList.remove('hidden');
+    });
+
+    socket.on('deactivated', () => {
+      activeLoket = null;
+      loketSelection.classList.remove('hidden');
+      panelLoket.classList.add('hidden');
+    });
+
+    socket.on('error', (msg) => {
+      errorDiv.textContent = msg;
+      setTimeout(() => errorDiv.textContent = '', 3000);
+    });
+
+    callNextBtn.addEventListener('click', () => {
+      if (activeLoket) socket.emit('call next', { counterId: activeLoket });
+    });
+
+    recallBtn.addEventListener('click', () => {
+      if (activeLoket) socket.emit('recall', { counterId: activeLoket });
+    });
+
+    deactivateBtn.addEventListener('click', () => {
+      if (activeLoket) socket.emit('deactivate counter', { counterId: activeLoket });
+    });
+
+    statusBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (activeLoket) {
+          const status = btn.dataset.status;
+          socket.emit('set status', { counterId: activeLoket, status });
+        }
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen();
+        }
+      } else if (e.key === 'Escape' && document.fullscreenElement) {
+        document.exitFullscreen();
+      }
+    });
+  </script>
+</body>
+</html>

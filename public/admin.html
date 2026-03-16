@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Admin Antrian KCU Palangkaraya 73000 - POS Indonesia</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="h-screen w-full bg-gradient-to-br from-gray-50 to-gray-100 flex flex-col font-sans overflow-hidden">
+  <div class="flex items-center justify-between px-4 md:px-8 py-3 md:py-4 border-b border-gray-200 bg-white/80 backdrop-blur-md shadow-sm">
+    <img src="/img/danantara.png" alt="Danantara Indonesia" class="h-7 md:h-9 lg:h-11 object-contain">
+    <img src="/img/logo.png" alt="POS Logistik" class="h-7 md:h-9 lg:h-11 object-contain">
+  </div>
+  <div class="flex-1 overflow-y-auto px-4 md:px-8 py-4 md:py-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5 mb-5">
+      <div class="bg-white/80 backdrop-blur-sm rounded-xl p-4 md:p-5 text-center border border-gray-200 shadow-lg">
+        <div class="text-xs md:text-sm text-gray-600 font-semibold mb-1">Nomor Terakhir</div>
+        <div id="issuedCount" class="text-2xl md:text-3xl lg:text-4xl font-black text-gray-800">0</div>
+      </div>
+      <div class="bg-white/80 backdrop-blur-sm rounded-xl p-4 md:p-5 text-center border border-gray-200 shadow-lg">
+        <div class="text-xs md:text-sm text-gray-600 font-semibold mb-1">Menunggu</div>
+        <div id="waitingCount" class="text-2xl md:text-3xl lg:text-4xl font-black text-gray-800">0</div>
+      </div>
+      <div class="bg-white/80 backdrop-blur-sm rounded-xl p-4 md:p-5 text-center border border-gray-200 shadow-lg">
+        <div class="text-xs md:text-sm text-gray-600 font-semibold mb-1">Loket Aktif</div>
+        <div id="activeCount" class="text-2xl md:text-3xl lg:text-4xl font-black text-gray-800">0</div>
+      </div>
+    </div>
+
+    <div class="bg-white/80 backdrop-blur-sm rounded-xl p-4 md:p-5 border border-gray-200 shadow-lg mb-5">
+      <h2 class="text-base md:text-lg font-bold text-gray-800 mb-3">Pengaturan Teks Berjalan</h2>
+      <div class="flex gap-2">
+        <input type="text" id="marqueeInput" class="flex-1 p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F15A24] text-sm" placeholder="Masukkan teks berjalan">
+        <button id="setMarqueeBtn" class="bg-[#F15A24] hover:bg-[#d94d1e] text-white font-bold px-4 py-2 rounded-lg shadow-md transition">Update</button>
+      </div>
+    </div>
+
+    <div class="bg-white/80 backdrop-blur-sm rounded-xl p-4 md:p-5 border border-gray-200 shadow-lg mb-5">
+      <h2 class="text-base md:text-lg font-bold text-gray-800 mb-3">Manajemen Antrian</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs md:text-sm text-gray-600 font-semibold mb-1">Set Nomor Terakhir</label>
+          <div class="flex gap-2">
+            <input type="number" id="setIssuedInput" class="flex-1 p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F15A24] text-sm" placeholder="Nomor">
+            <button id="setIssuedBtn" class="bg-[#F15A24] hover:bg-[#d94d1e] text-white font-bold px-4 py-2 rounded-lg shadow-md transition">Set</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs md:text-sm text-gray-600 font-semibold mb-1">Tambah Nomor Antrian</label>
+          <div class="flex gap-2">
+            <input type="number" id="addWaitingInput" class="flex-1 p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F15A24] text-sm" placeholder="Nomor">
+            <button id="addWaitingBtn" class="bg-green-500 hover:bg-green-600 text-white font-bold px-4 py-2 rounded-lg shadow-md transition">Tambah</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs md:text-sm text-gray-600 font-semibold mb-1">Hapus Nomor Antrian</label>
+          <div class="flex gap-2">
+            <input type="number" id="removeWaitingInput" class="flex-1 p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F15A24] text-sm" placeholder="Nomor">
+            <button id="removeWaitingBtn" class="bg-red-500 hover:bg-red-600 text-white font-bold px-4 py-2 rounded-lg shadow-md transition">Hapus</button>
+          </div>
+        </div>
+        <div class="flex items-end">
+          <button id="clearWaitingBtn" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-bold px-4 py-2 rounded-lg shadow-md transition">Kosongkan Antrian</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="countersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 gap-4 mb-5"></div>
+
+    <div class="bg-white/80 backdrop-blur-sm text-gray-700 p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 border border-gray-200 shadow-lg mb-5">
+      <span class="text-sm md:text-base font-semibold">📋 ANTRIAN SAAT INI</span>
+      <span id="waitingNumbersList" class="bg-[#F15A24] text-white text-xs md:text-sm font-mono px-4 py-1 rounded-full shadow-lg">-</span>
+    </div>
+
+    <div class="flex justify-center">
+      <button id="resetBtn" class="bg-[#F15A24] hover:bg-[#d94d1e] text-white text-sm md:text-base font-bold px-6 md:px-8 py-3 rounded-xl shadow-xl hover:shadow-2xl transition border border-gray-300">RESET SEMUA</button>
+    </div>
+    <div id="errorMsg" class="text-center text-[#F15A24] text-xs md:text-sm font-semibold mt-4 min-h-[2rem]"></div>
+  </div>
+
+  <div class="flex flex-wrap items-center justify-start gap-2 md:gap-3 px-4 md:px-8 py-2 md:py-3 bg-white/70 backdrop-blur-md border-t border-gray-200">
+    <img src="/img/pospay.png" alt="POSPAY" class="h-4 md:h-5 lg:h-6 object-contain">
+    <img src="/img/ulbi.png" alt="ULBI" class="h-4 md:h-5 lg:h-6 object-contain">
+    <img src="/img/posaja.png" alt="POS AJA" class="h-4 md:h-5 lg:h-6 object-contain">
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const issuedSpan = document.getElementById('issuedCount');
+    const waitingCountSpan = document.getElementById('waitingCount');
+    const activeSpan = document.getElementById('activeCount');
+    const countersGrid = document.getElementById('countersGrid');
+    const waitingNumbersList = document.getElementById('waitingNumbersList');
+    const errorDiv = document.getElementById('errorMsg');
+    const marqueeInput = document.getElementById('marqueeInput');
+    const setMarqueeBtn = document.getElementById('setMarqueeBtn');
+
+    const setIssuedInput = document.getElementById('setIssuedInput');
+    const setIssuedBtn = document.getElementById('setIssuedBtn');
+    const addWaitingInput = document.getElementById('addWaitingInput');
+    const addWaitingBtn = document.getElementById('addWaitingBtn');
+    const removeWaitingInput = document.getElementById('removeWaitingInput');
+    const removeWaitingBtn = document.getElementById('removeWaitingBtn');
+    const clearWaitingBtn = document.getElementById('clearWaitingBtn');
+
+    function getStatusColor(status) {
+      switch(status) {
+        case 'open': return 'bg-green-500';
+        case 'closed': return 'bg-red-500';
+        case 'break': return 'bg-yellow-500';
+        default: return 'bg-gray-500';
+      }
+    }
+
+    function getStatusBg(status) {
+      switch(status) {
+        case 'open': return 'bg-green-50 border-green-300';
+        case 'closed': return 'bg-red-50 border-red-300';
+        case 'break': return 'bg-yellow-50 border-yellow-300';
+        default: return 'bg-gray-50 border-gray-200';
+      }
+    }
+
+    function render(data) {
+      issuedSpan.textContent = data.issued;
+      waitingCountSpan.textContent = data.waiting.length;
+      const activeCount = data.counters.filter(c => c.currentNumber !== null).length;
+      activeSpan.textContent = activeCount;
+      waitingNumbersList.textContent = data.waiting.length ? data.waiting.join(', ') : '-';
+
+      countersGrid.innerHTML = data.counters.map(counter => `
+        <div class="${getStatusBg(counter.status)} rounded-xl p-3 border-2 text-center shadow-md">
+          <div class="flex items-center justify-center gap-1 mb-2">
+            <span class="status-badge ${getStatusColor(counter.status)}"></span>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full ${counter.status === 'open' ? 'bg-green-100 text-green-800' : counter.status === 'closed' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}">
+              ${counter.status === 'open' ? 'Buka' : counter.status === 'closed' ? 'Tutup' : 'Istirahat'}
+            </span>
+            ${counter.claimed ? '<span class="ml-1 text-xs font-bold bg-blue-500 text-white px-2 py-0.5 rounded-full">Digunakan</span>' : ''}
+          </div>
+          <div class="text-xs font-bold text-gray-800 mb-1">LOKET ${counter.id}</div>
+          <div class="text-xl md:text-2xl font-black text-gray-800 mb-2">${counter.currentNumber ? counter.currentNumber.toString().padStart(2,'0') : '---'}</div>
+          <div class="flex flex-col gap-1">
+            <button onclick="callNext(${counter.id})" class="bg-[#F15A24] hover:bg-[#d94d1e] text-white text-xs py-1 rounded-full shadow">⬇️ PANGGIL</button>
+            <button onclick="recall(${counter.id})" class="bg-gray-700 hover:bg-gray-800 text-white text-xs py-1 rounded-full shadow">🔄 ULANG</button>
+          </div>
+          <div class="flex gap-1 justify-center mt-2">
+            <button onclick="setStatus(${counter.id}, 'open')" class="text-xs bg-green-500 hover:bg-green-600 text-white px-1 py-0.5 rounded-full">Buka</button>
+            <button onclick="setStatus(${counter.id}, 'closed')" class="text-xs bg-red-500 hover:bg-red-600 text-white px-1 py-0.5 rounded-full">Tutup</button>
+            <button onclick="setStatus(${counter.id}, 'break')" class="text-xs bg-yellow-500 hover:bg-yellow-600 text-white px-1 py-0.5 rounded-full">Istirahat</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.callNext = (counterId) => { socket.emit('call next', { counterId }); };
+    window.recall = (counterId) => { socket.emit('recall', { counterId }); };
+    window.setStatus = (counterId, status) => { socket.emit('set status', { counterId, status }); };
+
+    socket.on('state', render);
+    socket.on('error', (msg) => {
+      errorDiv.textContent = msg;
+      setTimeout(() => errorDiv.textContent = '', 3000);
+    });
+
+    setMarqueeBtn.addEventListener('click', () => {
+      const text = marqueeInput.value.trim();
+      if (text) socket.emit('admin set marquee', { text });
+    });
+
+    setIssuedBtn.addEventListener('click', () => {
+      const val = parseInt(setIssuedInput.value);
+      if (!isNaN(val)) {
+        socket.emit('admin set issued', { issued: val });
+        setIssuedInput.value = '';
+      }
+    });
+
+    addWaitingBtn.addEventListener('click', () => {
+      const val = parseInt(addWaitingInput.value);
+      if (!isNaN(val)) {
+        socket.emit('admin add waiting', { number: val });
+        addWaitingInput.value = '';
+      }
+    });
+
+    removeWaitingBtn.addEventListener('click', () => {
+      const val = parseInt(removeWaitingInput.value);
+      if (!isNaN(val)) {
+        socket.emit('admin remove waiting', { number: val });
+        removeWaitingInput.value = '';
+      }
+    });
+
+    clearWaitingBtn.addEventListener('click', () => {
+      if (confirm('Kosongkan semua antrian?')) {
+        socket.emit('admin clear waiting');
+      }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (confirm('⚠️ RESET semua antrian?')) socket.emit('reset');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen();
+        }
+      } else if (e.key === 'Escape' && document.fullscreenElement) {
+        document.exitFullscreen();
+      }
+    });
+  </script>
+</body>
+</html>

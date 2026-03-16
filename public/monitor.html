@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Monitor Antrian KCU Palangkaraya 73000 - POS Indonesia</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes marquee {
+      0% { transform: translateX(100%); }
+      100% { transform: translateX(-100%); }
+    }
+    .animate-marquee {
+      animation: marquee 25s linear infinite;
+    }
+    .status-badge {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body class="h-screen w-full bg-gradient-to-br from-gray-50 to-gray-100 flex flex-col font-sans overflow-hidden">
+  <div class="flex items-center justify-between px-4 md:px-8 py-3 md:py-4 border-b border-gray-200 bg-white/80 backdrop-blur-md shadow-sm">
+    <img src="/img/danantara.png" alt="Danantara Indonesia" class="h-8 md:h-10 lg:h-12 object-contain">
+    <img src="/img/logo.png" alt="POS Logistik" class="h-8 md:h-10 lg:h-12 object-contain">
+  </div>
+  <div class="flex flex-col md:flex-row items-center justify-between px-4 md:px-8 py-2 bg-gray-100/80 backdrop-blur-sm border-b border-gray-200 text-xs md:text-sm lg:text-base text-gray-600 font-medium">
+    <div id="datetime"></div>
+    <div>KCU Palangkaraya 73000</div>
+  </div>
+  <div class="flex-1 overflow-y-auto px-4 md:px-8 py-4 md:py-6">
+    <div id="countersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 gap-4 md:gap-5"></div>
+  </div>
+  <div class="flex items-center justify-between px-4 md:px-8 py-3 md:py-4 bg-gray-100/80 backdrop-blur-sm border-t border-gray-200">
+    <span class="text-sm md:text-base lg:text-lg font-semibold text-gray-700">ANTRIAN MENUNGGU</span>
+    <span id="waitingCount" class="bg-[#F15A24] text-white text-xl md:text-2xl lg:text-3xl font-black px-5 md:px-6 lg:px-8 py-1 md:py-2 rounded-full shadow-lg">0</span>
+  </div>
+  <div class="relative w-full overflow-hidden bg-gray-100/80 backdrop-blur-sm py-2 md:py-3 border-t border-gray-200">
+    <div id="marqueeText" class="animate-marquee whitespace-nowrap text-gray-600 text-xs md:text-sm lg:text-base font-medium px-4"></div>
+  </div>
+  <div class="flex flex-wrap items-center justify-start gap-3 md:gap-4 px-4 md:px-8 py-2 md:py-3 bg-white/70 backdrop-blur-md border-t border-gray-200">
+    <img src="/img/pospay.png" alt="POSPAY" class="h-5 md:h-6 lg:h-7 object-contain">
+    <img src="/img/ulbi.png" alt="ULBI" class="h-5 md:h-6 lg:h-7 object-contain">
+    <img src="/img/posaja.png" alt="POS AJA" class="h-5 md:h-6 lg:h-7 object-contain">
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const countersGrid = document.getElementById('countersGrid');
+    const waitingSpan = document.getElementById('waitingCount');
+    const datetimeDiv = document.getElementById('datetime');
+    const marqueeSpan = document.getElementById('marqueeText');
+
+    function updateDateTime() {
+      const now = new Date();
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      const dateStr = now.toLocaleDateString('id-ID', options);
+      const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      datetimeDiv.textContent = `${dateStr} ${timeStr}`;
+    }
+    setInterval(updateDateTime, 1000);
+    updateDateTime();
+
+    let audioContext = null;
+    function initAudio() {
+      if (audioContext) return;
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    function playChime() {
+      try {
+        initAudio();
+        if (audioContext.state === 'suspended') {
+          audioContext.resume().then(() => createChime());
+        } else {
+          createChime();
+        }
+      } catch (e) {}
+    }
+
+    function createChime() {
+      const now = audioContext.currentTime;
+      const osc1 = audioContext.createOscillator();
+      const osc2 = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+      osc1.frequency.value = 659.25;
+      osc2.frequency.value = 523.25;
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(audioContext.destination);
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 0.6);
+      osc2.stop(now + 0.6);
+    }
+
+    function speak(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'id-ID';
+        utterance.rate = 0.85;
+        utterance.pitch = 1.0;
+        utterance.volume = 1;
+        const voices = window.speechSynthesis.getVoices();
+        const preferred = voices.find(v => v.lang.includes('id') && (v.name.includes('Google') || v.name.includes('Microsoft')) && (v.name.includes('Perempuan') || v.name.includes('Female')));
+        if (preferred) utterance.voice = preferred;
+        else {
+          const anyId = voices.find(v => v.lang.includes('id'));
+          if (anyId) utterance.voice = anyId;
+        }
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    function getStatusColor(status) {
+      switch(status) {
+        case 'open': return 'bg-green-500';
+        case 'closed': return 'bg-red-500';
+        case 'break': return 'bg-yellow-500';
+        default: return 'bg-gray-500';
+      }
+    }
+
+    function getStatusBg(status) {
+      switch(status) {
+        case 'open': return 'bg-green-50 border-green-300';
+        case 'closed': return 'bg-red-50 border-red-300';
+        case 'break': return 'bg-yellow-50 border-yellow-300';
+        default: return 'bg-gray-50 border-gray-200';
+      }
+    }
+
+    function render(data) {
+      waitingSpan.textContent = data.waiting.length;
+      marqueeSpan.textContent = data.marquee;
+      countersGrid.innerHTML = data.counters.map(c => `
+        <div class="${getStatusBg(c.status)} rounded-2xl p-3 md:p-4 lg:p-5 text-center shadow-md border-2 hover:shadow-lg transition-all duration-300">
+          <div class="flex items-center justify-center gap-1 mb-2">
+            <span class="status-badge ${getStatusColor(c.status)}"></span>
+            <span class="text-xs md:text-sm font-bold px-2 py-0.5 rounded-full ${c.status === 'open' ? 'bg-green-100 text-green-800' : c.status === 'closed' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}">
+              ${c.status === 'open' ? 'Buka' : c.status === 'closed' ? 'Tutup' : 'Istirahat'}
+            </span>
+          </div>
+          <div class="text-sm md:text-base font-bold bg-[#F15A24] text-white inline-block px-3 py-1 rounded-full mb-2 shadow-md">LOKET ${c.id}</div>
+          <div class="text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-black text-gray-800">${c.currentNumber ? c.currentNumber.toString().padStart(2,'0') : '---'}</div>
+        </div>
+      `).join('');
+    }
+
+    socket.on('state', render);
+    socket.on('call', (data) => {
+      playChime();
+      setTimeout(() => { speak(`Nomor Antrean ${data.number} menuju Loket ${data.counter}`); }, 300);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen();
+        }
+      } else if (e.key === 'Escape' && document.fullscreenElement) {
+        document.exitFullscreen();
+      }
+    });
+  </script>
+</body>
+</html>
